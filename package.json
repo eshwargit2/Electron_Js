@@ -1,0 +1,38 @@
+{
+  "name": "my-electron-app",
+  "version": "1.0.0",
+  "description": "My Electron Desktop App",
+  "main": "main.js",
+
+  "author": {
+    "name": "Eshwar",
+    "email": "eshwar@example.com"
+  },
+
+  "homepage": "https://example.com",
+
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --linux deb rpm",
+    "dist:deb": "electron-builder --linux deb",
+    "dist:rpm": "electron-builder --linux rpm"
+  },
+
+  "devDependencies": {
+    "electron": "^30.0.0",
+    "electron-builder": "^26.8.1"
+  },
+
+  "build": {
+    "appId": "com.example.myelectronapp",
+    "productName": "MyElectronApp",
+    "linux": {
+      "target": [
+        "deb",
+        "rpm"
+      ],
+      "maintainer": "Eshwar <eshwar@example.com>",
+      "category": "Utility"
+    }
+  }
+}

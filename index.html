@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Task Tide</title>
+	<script src="https://cdn.tailwindcss.com"></script>
+	<link rel="preconnect" href="https://fonts.googleapis.com" />
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+	<link
+		href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap"
+		rel="stylesheet"
+	/>
+	<script>
+		tailwind.config = {
+			theme: {
+				extend: {
+					fontFamily: {
+						heading: ["Space Grotesk", "sans-serif"]
+					},
+					colors: {
+						tide: {
+							50: "#f4f9ff",
+							100: "#e6f1ff",
+							500: "#1282a2",
+							600: "#0d6f8a",
+							900: "#0f2d3a"
+						},
+						ember: {
+							400: "#ff8f5e",
+							500: "#ff7a45"
+						}
+					},
+					keyframes: {
+						rise: {
+							"0%": { opacity: "0", transform: "translateY(12px)" },
+							"100%": { opacity: "1", transform: "translateY(0)" }
+						}
+					},
+					animation: {
+						rise: "rise 450ms ease forwards"
+					}
+				}
+			}
+		};
+	</script>
+</head>
+<body class="min-h-screen bg-slate-100 font-heading text-slate-800 antialiased">
+	<div class="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+		<div class="absolute -left-32 -top-24 h-80 w-80 rounded-full bg-tide-500/25 blur-3xl"></div>
+		<div class="absolute right-0 top-28 h-72 w-72 rounded-full bg-ember-500/30 blur-3xl"></div>
+		<div class="absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-cyan-300/30 blur-3xl"></div>
+	</div>
+
+	<main class="mx-auto flex min-h-screen w-full max-w-4xl items-start px-4 py-10 sm:px-8">
+		<section class="w-full animate-rise rounded-3xl border border-white/80 bg-white/85 p-6 shadow-2xl shadow-slate-300/50 backdrop-blur-xl sm:p-8">
+			<header class="mb-6 flex flex-wrap items-end justify-between gap-4">
+				<div>
+					<p class="text-sm font-medium uppercase tracking-[0.22em] text-tide-600">Productivity</p>
+					<h1 class="mt-1 text-3xl font-bold text-tide-900 sm:text-4xl">Task Tide</h1>
+					<p class="mt-2 text-sm text-slate-500">A clean place to capture, track, and finish your tasks.</p>
+				</div>
+				<div class="rounded-2xl bg-slate-900 px-4 py-3 text-right text-white shadow-lg">
+					<p class="text-xs uppercase tracking-[0.15em] text-slate-300">Remaining</p>
+					<p id="remaining-count" class="text-2xl font-semibold">0</p>
+				</div>
+			</header>
+
+			<form id="todo-form" class="mb-6 flex flex-col gap-3 sm:flex-row">
+				<input
+					id="todo-input"
+					type="text"
+					placeholder="What needs attention today?"
+					class="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base outline-none ring-tide-500 transition focus:ring-2"
+					maxlength="120"
+					required
+				/>
+				<button
+					type="submit"
+					class="rounded-2xl bg-tide-500 px-5 py-3 font-semibold text-white transition hover:bg-tide-600 focus:outline-none focus:ring-2 focus:ring-tide-500"
+				>
+					Add Task
+				</button>
+			</form>
+
+			<div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+				<div class="flex flex-wrap gap-2" id="filter-group">
+					<button data-filter="all" class="filter-btn rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white">All</button>
+					<button data-filter="active" class="filter-btn rounded-full bg-slate-200 px-4 py-2 text-sm font-medium text-slate-700">Active</button>
+					<button data-filter="completed" class="filter-btn rounded-full bg-slate-200 px-4 py-2 text-sm font-medium text-slate-700">Completed</button>
+				</div>
+				<button id="clear-completed" class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-600 transition hover:border-ember-500 hover:text-ember-500">
+					Clear Completed
+				</button>
+			</div>
+
+			<ul id="todo-list" class="space-y-3"></ul>
+
+			<p id="empty-state" class="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-slate-500">
+				No tasks yet. Add one and start your flow.
+			</p>
+		</section>
+	</main>
+
+	<script>
+		const STORAGE_KEY = "task-tide.todos.v1";
+		const form = document.getElementById("todo-form");
+		const input = document.getElementById("todo-input");
+		const list = document.getElementById("todo-list");
+		const emptyState = document.getElementById("empty-state");
+		const remainingCount = document.getElementById("remaining-count");
+		const clearCompletedBtn = document.getElementById("clear-completed");
+		const filterGroup = document.getElementById("filter-group");
+
+		let todos = loadTodos();
+		let currentFilter = "all";
+
+		function loadTodos() {
+			try {
+				const stored = localStorage.getItem(STORAGE_KEY);
+				const parsed = stored ? JSON.parse(stored) : [];
+				return Array.isArray(parsed) ? parsed : [];
+			} catch {
+				return [];
+			}
+		}
+
+		function saveTodos() {
+			localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+		}
+
+		function getVisibleTodos() {
+			if (currentFilter === "active") {
+				return todos.filter((todo) => !todo.completed);
+			}
+			if (currentFilter === "completed") {
+				return todos.filter((todo) => todo.completed);
+			}
+			return todos;
+		}
+
+		function updateFilterButtons() {
+			const buttons = filterGroup.querySelectorAll(".filter-btn");
+			buttons.forEach((button) => {
+				const isActive = button.dataset.filter === currentFilter;
+				button.className = isActive
+					? "filter-btn rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white"
+					: "filter-btn rounded-full bg-slate-200 px-4 py-2 text-sm font-medium text-slate-700";
+			});
+		}
+
+		function renderTodos() {
+			const visibleTodos = getVisibleTodos();
+			list.innerHTML = "";
+
+			visibleTodos.forEach((todo) => {
+				const item = document.createElement("li");
+				item.className = "animate-rise rounded-2xl border border-slate-200 bg-white p-4 shadow-sm";
+
+				item.innerHTML = `
+					<div class="flex items-center gap-3">
+						<button
+							aria-label="Toggle task"
+							data-id="${todo.id}"
+							data-action="toggle"
+							class="toggle-btn flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition ${todo.completed ? "border-tide-500 bg-tide-500 text-white" : "border-slate-300 bg-white text-transparent"}"
+						>
+							✓
+						</button>
+						<p class="flex-1 text-base ${todo.completed ? "text-slate-400 line-through" : "text-slate-700"}">${escapeHtml(todo.text)}</p>
+						<button
+							aria-label="Delete task"
+							data-id="${todo.id}"
+							data-action="delete"
+							class="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-500 transition hover:bg-rose-50 hover:text-rose-500"
+						>
+							Delete
+						</button>
+					</div>
+				`;
+
+				list.appendChild(item);
+			});
+
+			const activeCount = todos.filter((todo) => !todo.completed).length;
+			remainingCount.textContent = String(activeCount);
+			emptyState.classList.toggle("hidden", visibleTodos.length > 0);
+			clearCompletedBtn.disabled = !todos.some((todo) => todo.completed);
+			clearCompletedBtn.classList.toggle("opacity-40", clearCompletedBtn.disabled);
+			clearCompletedBtn.classList.toggle("cursor-not-allowed", clearCompletedBtn.disabled);
+
+			updateFilterButtons();
+		}
+
+		function escapeHtml(value) {
+			return value
+				.replaceAll("&", "&amp;")
+				.replaceAll("<", "&lt;")
+				.replaceAll(">", "&gt;")
+				.replaceAll('"', "&quot;")
+				.replaceAll("'", "&#39;");
+		}
+
+		form.addEventListener("submit", (event) => {
+			event.preventDefault();
+			const text = input.value.trim();
+
+			if (!text) {
+				return;
+			}
+
+			todos.unshift({
+				id: crypto.randomUUID(),
+				text,
+				completed: false
+			});
+
+			input.value = "";
+			saveTodos();
+			renderTodos();
+			input.focus();
+		});
+
+		list.addEventListener("click", (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLElement)) {
+				return;
+			}
+
+			const action = target.dataset.action;
+			const id = target.dataset.id;
+
+			if (!action || !id) {
+				return;
+			}
+
+			if (action === "toggle") {
+				todos = todos.map((todo) => (todo.id === id ? { ...todo, completed: !todo.completed } : todo));
+			}
+
+			if (action === "delete") {
+				todos = todos.filter((todo) => todo.id !== id);
+			}
+
+			saveTodos();
+			renderTodos();
+		});
+
+		filterGroup.addEventListener("click", (event) => {
+			const target = event.target;
+			if (!(target instanceof HTMLElement)) {
+				return;
+			}
+
+			const filter = target.dataset.filter;
+			if (!filter) {
+				return;
+			}
+
+			currentFilter = filter;
+			renderTodos();
+		});
+
+		clearCompletedBtn.addEventListener("click", () => {
+			if (clearCompletedBtn.disabled) {
+				return;
+			}
+
+			todos = todos.filter((todo) => !todo.completed);
+			saveTodos();
+			renderTodos();
+		});
+
+		renderTodos();
+	</script>
+</body>
+</html>

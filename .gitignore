@@ -1,0 +1,17 @@
+.dist
+dist
+
+./dist
+.dist-ssr
+./dist-ssr
+.dist
+*.log
+node_modules
+*.tsbuildinfo
+*.env
+*.env.local
+*.env.development
+*.env.test
+*.env.production
+.DS_Store
+.idea
